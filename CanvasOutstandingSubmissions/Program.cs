@@ -27,7 +27,7 @@ internal static class Program {
                     },
                     new TableSyntax("parameters") {
                         Items = {
-                            {"term_ids", new int[] { } },
+                            {"term_name_filter", new string[] { } },
                             {"cutoff_date", "2023-03-01"}
                         }
                     }
@@ -46,12 +46,10 @@ internal static class Program {
         var token = config.GetTable("tokens")
                           .Get<string>("token");
 
-        var termIds = config.GetTable("parameters")
-                            .Get<TomlArray>("term_ids")
-                            .Cast<long>()
-                            .ToArray()
-                             // ReSharper disable once SuspiciousTypeConversion.Global
-                            .Cast<ulong>();
+        var termNameFilter = config.GetTable("parameters")
+                                   .Get<TomlArray>("term_name_filter")
+                                   .Cast<string>()
+                                   .ToArray();
             
         var cutoffDateStr = config.GetTable("parameters")
                                   .Get<string>("cutoff_date");
@@ -66,8 +64,10 @@ internal static class Program {
             
         var totalOutstanding = 0;
 
-        foreach (var termId in termIds) {
-            await foreach (var course in api.StreamCourses(enrollmentTermId: termId)) {
+        await foreach (var term in api.StreamEnrollmentTerms().Where(t => t.EndAt > DateTime.Today.AddDays(-21) 
+                                                                          && t.SisTermId is not null 
+                                                                          && !termNameFilter.Any(word => t.Name.ToLower().Contains(word)))) {
+            await foreach (var course in api.StreamCourses(enrollmentTermId: term.Id)) {
                 var courseOutstanding = 0;
                 Console.WriteLine($"Processing course {course.Name} ({course.Id})");
 
